@@ -74,6 +74,57 @@ function reportText(plan,entry,baseline) {
 function ruleText(r) {
   return r.weight+' oz · '+r.bodyLength+' × '+r.width+' in · '+r.spin+'+ spinning';
 }
+function workshopControls(car,i) {
+  const defaults=DerbyWorkshop.initial(car), target=i<0?'baseline':'design '+(i+1);
+  const box=(k,title,min,max)=>`<label>${title}<input type="number" name="${k}" min="${min}" max="${max}" step="any"
+    ${k in defaults?`value="${defaults[k]}" required`:''}></label>`;
+  return `<div class="opt-prints">
+    <div class="opt-buttons">
+      <button class="outline" data-pdf="build" data-index="${i}" aria-label="Build sheet PDF for ${target}">Build sheet PDF</button>
+      <button class="outline" data-pdf="template" data-index="${i}" aria-label="Cutting template PDF for ${target}">Cutting template PDF</button>
+    </div>
+    <details><summary>Template settings &amp; ballast</summary>
+      <p>Proposed dimensions in inches. Match your kit and event rules before cutting. These settings affect this result’s PDFs only.</p>
+      <div class="opt-range">
+        ${box('wood','Wood width',1,2)}
+        ${box('wheelbase','Wheelbase',3,car.rear-.5)}
+        ${box('up','Axle height from base',.09375,.1875)}
+        ${car.spin===3?'<label>Raised front wheel<select name="lift"><option value="right">Right</option><option value="left">Left</option></select></label>':''}
+      </div>
+      <p>Optional ballast calculation. Weigh the complete car before adding ballast. Measure its current balance from the nose.</p>
+      <div class="opt-range">${box('dry','Dry mass (g)',.001,10000)}${box('at','Dry balance (in)',0,car.bodyLength)}</div>
+    </details>
+    <small>Print the template at 100% on US Letter. Check the 1 in square.${car.bodyLength>7?' Join the overlapping halves.':''}</small>
+    <div class="opt-print-status" role="status"></div>
+  </div>`;
+}
+function exportPDF(button,plan,entry) {
+  const panel=button.closest('.opt-prints'), status=panel.querySelector('.opt-print-status');
+  const rank=Number(button.dataset.index)+1;
+  const kind=button.dataset.pdf;
+  const settings={};
+  try {
+    for(const control of panel.querySelectorAll('input,select')) {
+      if(!control.validity.valid) {
+        panel.querySelector('details').open=true;
+        control.focus();
+        control.reportValidity();
+        status.textContent='Check the highlighted workshop measurement.';
+        return;
+      }
+      if(control.value!=='') settings[control.name]=control.type==='number'?control.valueAsNumber:control.value;
+    }
+    const pdf=DerbyWorkshop[kind](plan,entry,rank,settings);
+    const title=kind==='template'?'cutting-template':'build-sheet';
+    const {shape,spin}=entry.car;
+    const filename=`derby-${rank?'design-'+rank:'baseline'}-${shape}-${spin}w-${title}.pdf`;
+    download(filename,pdf,'application/pdf');
+    status.textContent='Generated '+filename;
+  } catch(error) {
+    panel.querySelector('details').open=true;
+    status.textContent=error.message;
+  }
+}
 function resultCard(plan,job,entry,i) {
   const {car,metrics,changes}=entry;
   const bad=violations(car,plan.rules);
@@ -96,10 +147,11 @@ function resultCard(plan,job,entry,i) {
       <button class="primary" data-race="${i}" ${!changes.length?'disabled':''}>Race against my car</button>
       <button class="outline" data-keep="${i}">Save to Garage</button>
     </div>
-    <details><summary>Build sheet · ${changes.length} differences</summary>
+    ${workshopControls(car,i)}
+    <details><summary>Compare settings · ${changes.length} differences</summary>
       <div class="scroll"><table><thead><tr><th>Setting</th><th>Mine</th><th>Design</th></tr></thead>
       <tbody>${specLines(plan,entry).map((line,j)=>`<tr class="${changes.includes(engine.locks[j])?'opt-change':''}">${line.map(s=>'<td>'+escapeText(s)+'</td>').join('')}</tr>`).join('')}</tbody></table></div>
-      <button class="outline" data-sheet="${i}">Download build sheet</button>
+      <button class="outline" data-sheet="${i}">Download text build sheet</button>
     </details>
   </article>`;
 }
@@ -244,12 +296,15 @@ function openOptimizer() {
         stop();
         const summary=job.done.toLocaleString()+' designs tested · '+plan.tracks.length+' track'+(plan.tracks.length===1?'':'s')+
           (job.dnf?' · '+job.dnf+' excluded for DNF':'');
+        const basePrint=job.baseline?`<details class="opt-reference"><summary>Print baseline · Car ${lanes[lane]}</summary>
+          ${workshopControls(plan.base,-1)}</details>`:'';
         if(!job.best.length) {
           status.textContent=summary+'. No design finished every required run. Check track losses and locked inputs.';
+          cards.innerHTML=basePrint;
         } else {
           const worse=job.baseline && job.best[0].metrics.score>=job.baseline.score-1e-9;
           status.textContent=summary+(worse?' · No improvement over baseline':'');
-          cards.innerHTML=`<p>Best ${job.best.length} on this grid. Race replaces Car ${lanes[1-lane]} on the current track. Restore before editing or reloading.</p>
+          cards.innerHTML=basePrint+`<p>Best ${job.best.length} on this grid. Race replaces Car ${lanes[1-lane]} on the current track. Restore before editing or reloading.</p>
             ${plan.stress?'<p>'+stress+'</p>':''}`+
             job.best.map((entry,i)=>resultCard(plan,job,entry,i)).join('')+'<p>'+safety+'</p>';
         }
@@ -259,9 +314,10 @@ function openOptimizer() {
     cards.onclick=event=>{
       const b=event.target.closest('button');
       if(!b || b.disabled) return;
-      const {keep,race,sheet}=b.dataset;
-      const entry=job.best[keep??race??sheet];
+      const {keep,race,sheet,index}=b.dataset;
+      const entry=index==='-1'?{car:plan.base,changes:[],metrics:job.baseline}:job.best[keep??race??sheet??index];
       if(!entry) return;
+      if(index!==undefined) return exportPDF(b,plan,entry);
       if(sheet!==undefined) return download('derby-design-'+(+sheet+1)+'.txt',reportText(plan,entry,job.baseline),'text/plain');
       if(keep!==undefined) {
         saveCandidate(entry.car);
