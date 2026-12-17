@@ -112,6 +112,10 @@ function migrate(input) {
       else if (Number.isFinite(car[k])) car[k]=Math.max(min,Math.min(max,car[k]));
     }
   }
+  for (const t of [data.track,...(Array.isArray(data.tracks)?data.tracks:[]),...data.history.map(r=>r.track)]) {
+    if (!t || typeof t!=='object') continue;
+    for (const k of Object.keys(trackFields)) if (!Object.hasOwn(t,k)) t[k]=defaults[k];
+  }
   return validate(data);
 }
 function saveRace(state, measured, date=Date.now()) {
