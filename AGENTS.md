@@ -4,6 +4,7 @@
 - Keep the solver in physics.js independent of the UI. Make assumptions and units explicit. Label empirical estimates and distinguish measurements from predictions. Keep histories and backup versions readable when changing inputs.
 - Use focused checks for touched behavior. The physics gate is `node --test physics.test.js`. Ask before a browser pass. Leave full suites and long-running tools to Ryan.
 - Preserve unrelated work. Do not stage, commit, push, deploy or publish without explicit authorization for the exact action.
+- GitNexus policy, decided by Ryan 2026-12-17. This overrides the generated block below, which a full `analyze` may rewrite. Before any commit, run `node .gitnexus/run.cjs detect-changes --scope all --repo .` (mandatory). If results look incomplete, re-index first with `analyze --index-only`. Report HIGH or CRITICAL risk. Impact analysis before an edit is advisory, because most symbols here resolve as UNKNOWN through the UMD module objects and classic scripts. Use it for widely shared symbols. Otherwise a text search for callers is enough.
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
