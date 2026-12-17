@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Derby Lab · Pinewood Derby Simulator</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="optimizer.css">
 <script defer src="physics.js"></script><script defer src="store.js"></script><script defer src="analysis.js"></script>
 <script defer src="artwork.js"></script><script defer src="app.js"></script>
+<script defer src="optimizer.js"></script><script defer src="optimizer-ui.js"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
@@ -31,6 +33,7 @@
   <div class="logo"><svg width="52" height="32" viewBox="0 0 54 32" aria-hidden="true"><g fill="#ff681c"><path d="M0 5h32l-4 5H4ZM7 13h19l-4 5H11ZM14 21h6l-3 4Z"/><path fill-rule="evenodd" d="M36 5h7c18 0 10 22-4 22H20Zm4 6-7 10h5c7 0 12-10 3-10Z"/></g></svg>Derby<span>Lab</span></div>
   <nav aria-label="Workspace">
     <button class="active" id="sim" aria-current="page"><svg class="ico"><use href="#flag"/></svg>Simulator</button>
+    <button id="optimizerBtn" aria-keyshortcuts="O" title="Design optimizer (O)"><svg class="ico"><use href="#chart"/></svg>Optimizer</button>
     <button id="garageBtn"><svg class="ico"><use href="#garage"/></svg>Garage</button>
     <button id="historyBtn"><svg class="ico"><use href="#history"/></svg>History</button>
   </nav>
@@ -51,6 +54,7 @@
   </aside>
   <div class="right">
     <section class="panel race">
+      <div id="optimizerUndo" hidden></div>
       <div class="row heading"><h2>Race track</h2><button class="outline" id="trackBtn"><svg class="ico"><use href="#tune"/></svg><span id="trackName"></span><svg class="ico small"><use href="#down"/></svg></button></div>
       <div id="scene"></div>
       <div class="row controls">

@@ -1,0 +1,71 @@
+/* Keep the workbench layout intact when the optimizer is closed. */
+#modal:has(#optimizer){width:min(1040px,96vw);padding:0}
+#modal:has(#optimizer)>.row{position:sticky;top:0;z-index:2;background:white;border-bottom:1px solid var(--edge);padding:12px 24px}
+#modal:has(#optimizer) #content{margin:0}
+#optimizer{--lane:var(--a);overflow-wrap:anywhere}
+.opt-layout{display:grid;grid-template-columns:minmax(265px,32%) minmax(0,1fr);align-items:start}
+.opt-baseline{display:flex;justify-content:space-between;gap:16px;color:#fff;background:#1c3044;padding:16px 24px}
+.opt-baseline>div:last-child{text-align:right}
+.opt-tag{display:block;font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.055em;margin-bottom:5px;color:#436077}
+.opt-baseline .opt-tag{color:#b9cfdf}
+#optForm{padding:18px 22px;min-width:0}
+#optForm fieldset{min-width:0;margin:0;padding:0;border:0}
+#optForm label{font-size:.88rem;font-weight:650;margin:0 0 13px}
+#optForm select,#optForm input[type=number]{margin-top:6px;width:100%;min-width:0;font-size:.93rem}
+#optForm summary,.opt-card summary{font-size:.94rem;padding:9px 0}
+#optForm details,.opt-card details{margin:4px 0 0;padding-top:3px}
+#optForm details[open] summary{margin-bottom:8px}
+#optForm .opt-lock{display:flex;align-items:center;gap:8px;min-height:38px;margin:0;cursor:pointer;font-weight:500}
+.opt-lock input{width:18px;height:18px;flex:none}
+#optForm p,#optCards p{margin:6px 0 14px;font-size:.875rem;line-height:1.5}
+#optForm #optHint{color:#375168;background:#f0f5fa;padding:10px;border-radius:8px}
+#optDefaults{margin:4px auto 0}
+.opt-range,.opt-score{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#optResults{padding:20px 24px;background:#f1f4f7;align-self:stretch;min-width:0}
+#optStatus{font-size:1rem;font-weight:700;line-height:1.5;scroll-margin-top:86px}
+#optProgress{display:flex;gap:14px;align-items:center;margin:16px 0}
+#optProgress progress{flex:1;min-width:0;accent-color:#00745d}
+.opt-card{border:1px solid var(--edge);background:#fff;border-radius:14px;margin-top:16px;padding:18px;box-shadow:0 2px 4px #20385008}
+.opt-card:first-of-type{border-top:4px solid #00745d}
+.opt-card:first-of-type .opt-tag{color:#00644f}
+.opt-top,.opt-track,.opt-buttons,#optimizerUndo{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.opt-top{font-size:.9rem;color:var(--muted)}
+.opt-top svg{width:25%;max-width:142px;flex:none}
+.opt-top h3{font-size:1.17rem;margin:0 0 6px;color:var(--ink)}
+.opt-score{margin:15px 0 8px;padding:12px;background:#edf6f3;border-radius:10px}
+.opt-score strong{display:block;font-size:1.1rem;margin-top:4px;color:#124f43}
+.opt-score small{font-size:.83rem;color:#36554d}
+.opt-track{flex-wrap:wrap;margin:0;padding:8px 0;border-bottom:1px solid #edf1f4;font-size:.88rem}
+.opt-track small{flex-basis:100%;color:var(--muted);font-size:.85rem}
+.opt-buttons{flex-wrap:wrap;margin-bottom:12px}
+#content .opt-buttons button{margin:0;flex:1;min-height:48px;width:auto;padding:8px 12px}
+#optimizer button:disabled{opacity:.62;cursor:default}
+.opt-card td,.opt-card th{padding:9px 6px;font-size:.88rem}
+.opt-card td:first-child,.opt-card th:first-child{white-space:normal}
+.opt-change{background:#fff3e8}
+.opt-card .scroll{margin-bottom:12px}
+#optimizerUndo{background:#e7f5ef;padding:8px 16px;flex-wrap:wrap;font-size:.9rem}
+#optimizerUndo span{flex:1;font-weight:600;min-width:130px}
+@media(max-width:1280px){
+  .head,nav{gap:8px}nav{margin-left:0}nav button{padding:0 8px}
+}
+@media(max-width:1100px){
+  .head{flex-wrap:wrap;height:auto;padding-top:8px}
+  nav{order:4;width:100%;justify-content:space-around;height:46px}
+}
+@media(max-width:760px){
+  .opt-layout{display:block}
+  #optForm,#optResults,.opt-baseline{padding:14px}
+  .opt-card{padding:12px}
+  #modal:has(#optimizer)>.row{padding:8px 12px}
+  .opt-baseline{font-size:.9rem}
+  .opt-top h3,.opt-score strong{font-size:1rem}
+}
+@media(max-width:540px){
+  nav{gap:0}nav button .ico{display:none}
+  nav button{font-size:.84rem;padding:0 4px}
+  .opt-buttons{display:grid;grid-template-columns:1fr}
+  .opt-top svg{display:none}
+  .opt-score strong{font-size:.93rem}
+}
+@media(max-width:360px){nav button{font-size:.78rem;padding:0 2px}}
