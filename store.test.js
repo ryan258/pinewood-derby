@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {fresh,saveRace,saveBuild,migrate,validate}=require('./store');
+const {fresh,saveRace,saveBuild,migrate,validate,retrack}=require('./store');
 const log=[[{time:'3.1200',lane:1}],[]];
 
 test('v1 upgrades both lanes, saved builds, old timer checks and history without touching the original',()=>{
@@ -76,4 +76,11 @@ test('v2 fits become plain tracks and never change a saved build',()=>{
   assert.equal(next.version,3);
   for(const t of [next.track,next.tracks[0],next.history[0].track]) assert.ok(!('fit' in t) && !('rolling' in t));
   assert.equal(next.cars[0].axle,.12);
+});
+test('a fit survives renaming but not any change to track inputs',()=>{
+  const base={...fresh().track,name:'Home',rolling:.0044};
+  assert.equal(retrack(base,{...base,name:'Garage'}).rolling,.0044);
+  for(const k of ['length','drop','angle','radius','density'])
+    assert.ok(!('rolling' in retrack(base,{...base,[k]:base[k]+1})));
+  assert.equal(base.rolling,.0044);
 });

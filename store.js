@@ -4,14 +4,20 @@ const physics = typeof module === 'object' ? require('./physics') : root.Derby;
 const {defaults,stock,geometry} = physics;
 const standard = {...stock,bodyLength:7,width:2.75};
 const ruleDefaults = {weight:5,bodyLength:7,width:2.75,spin:3};
+const lowProfile = {...standard,shape:'bullet',area:2.5,drag:0.43,height:0.5};
+// Best in the preset search for each wheel constraint. Drag and friction are estimates.
+const benchmark = {...lowProfile,balance:0.75,axle:0.075};
 const presets = [
   {name:'Classic wedge',shape:'wedge', ...standard},
   {name:'Rear-weighted wedge',shape:'wedge', ...standard,balance:0.75},
   {name:'Stock block',shape:'block', ...standard,area:4.6,drag:0.85,balance:2.1},
-  {name:'Low-profile racer',shape:'bullet', ...standard,area:2.5,drag:0.43,height:0.5},
+  {name:'Low-profile racer', ...lowProfile},
   {name:'Light wheels',shape:'wedge', ...standard,wheel:1.7},
   {name:'Polished axles',shape:'wedge', ...standard,axle:0.075},
-  {name:'Three-wheel setup',shape:'wedge', ...standard,spin:3}
+  {name:'Three-wheel setup',shape:'wedge', ...standard,spin:3},
+  {name:'Benchmark · 4 stock wheels', ...benchmark},
+  {name:'Benchmark · 3 stock wheels', ...benchmark,spin:3},
+  {name:'Benchmark · 3 light wheels', ...benchmark,spin:3,wheel:1.7}
 ];
 // Label, unit, range, step, experiment increment. Numeric inputs share slider bounds.
 const carFields = {
@@ -123,6 +129,12 @@ function saveRace(state, measured, date=Date.now()) {
   state.history=history.filter(r=>r.measured || ++plays<=50);
   return true;
 }
+// A fit belongs to the geometry and air it was measured on. Any change to them drops it.
+function retrack(base,draft) {
+  const t=structuredClone(draft);
+  if (Object.keys(trackFields).some(k=>t[k]!==base[k])) delete t.rolling;
+  return t;
+}
 function saveBuild(state,name,update) {
   const car=state.cars[state.lane];
   const index=state.garage.findIndex(c=>c.id===car.id);
@@ -137,7 +149,7 @@ function saveBuild(state,name,update) {
   if(update) state.garage[index]={...car};
   else state.garage.unshift({...car});
 }
-const api={fresh,validate,migrate,saveRace,saveBuild,carFields,trackFields,presets,ruleDefaults,validTime};
+const api={fresh,validate,migrate,retrack,saveRace,saveBuild,carFields,trackFields,presets,ruleDefaults,validTime};
 if (typeof module==='object') module.exports=api;
 else root.DerbyStore=api;
 })(globalThis);

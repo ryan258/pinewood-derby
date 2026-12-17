@@ -61,15 +61,19 @@ function critical(df) {
     2.064,2.060,2.056,2.052,2.048,2.045,2.042][df];
   return 1.959964+2.3723/df+2.8225/df**2+2.556/df**3;
 }
+// A car that covered every lane helped estimate the offsets, which costs it lanes − 1 degrees of freedom.
+// ponytail: charges the full cost to each covering car even when offsets are shared, slightly conservative.
 function statistics(rows,offsets) {
   const n=rows.length;
   if (!n) return null;
+  const covered=offsets.size && [...offsets.keys()].every(l=>rows.some(r=>r.lane===l));
+  const df=n-1-(covered?offsets.size-1:0);
   const raw=rows.map(r=>+r.time);
   const values=rows.map(r=>+r.time-(offsets.get(r.lane)||0));
   const avg=mean(values);
-  const sd=n>1?Math.sqrt(values.reduce((sum,v)=>sum+(v-avg)**2,0)/(n-1)):null;
-  const ci=n>1?critical(n-1)*sd/Math.sqrt(n):null;
-  return {n,mean:avg,raw:mean(raw),sd,ci,outliers:outliers(values)};
+  const sd=df>0?Math.sqrt(values.reduce((sum,v)=>sum+(v-avg)**2,0)/df):null;
+  const ci=df>0?critical(df)*sd/Math.sqrt(n):null;
+  return {n,df,mean:avg,raw:mean(raw),sd,ci,outliers:outliers(values)};
 }
 // Welch interval on the measured difference A − B (positive means B was faster).
 // Planning targets 80% power at 5% two-sided: n ≈ 2((1.96 + 0.8416)σ/δ)², σ² the mean of both variances.
@@ -79,14 +83,14 @@ function analyze(log,gap) {
   const stats=log.map(rows=>statistics(rows,offsets));
   const lanesUnknown=log.flat().some(r=>r.lane===null);
   const result={offsets,stats,lanesUnknown,confounded:!lanesUnknown && confounded(log,offsets)};
-  if (!stats.every(s=>s && s.n>1)) return result;
+  if (!stats.every(s=>s && s.sd!==null)) return result;
   const [a,b]=stats;
   const va=a.sd**2/a.n, vb=b.sd**2/b.n;
   result.diff=a.mean-b.mean;
   result.se=Math.sqrt(va+vb);
   // Identical or perfectly lane-corrected readings cannot establish repeatability.
   if (result.se<1e-12) return result;
-  result.df=(va+vb)**2/(va**2/(a.n-1)+vb**2/(b.n-1));
+  result.df=(va+vb)**2/(va**2/a.df+vb**2/b.df);
   // ponytail: floor the Welch df to index the t table, slightly conservative.
   result.diffCI=critical(Math.max(1,Math.floor(result.df)))*result.se;
   result.distinct=Math.abs(result.diff)>result.diffCI;
@@ -114,8 +118,10 @@ function fitTrackLoss(car,track,target) {
   if (Math.abs(time(lo)-target)>1e-7) throw Error(error);
   return +lo.toFixed(10);
 }
+// Rule keys, plus 'rear' when the rear axle sits beyond the car's own overall length.
 function violations(car,rules) {
-  return Object.keys(rules).filter(k=>k==='spin'?car[k]<rules[k]:car[k]>rules[k]);
+  const broken=Object.keys(rules).filter(k=>k==='spin'?car[k]<rules[k]:car[k]>rules[k]);
+  return car.rear>car.bodyLength?[...broken,'rear']:broken;
 }
 function steps(car,k,rules) {
   const [,,min,max,,inc]=carFields[k];

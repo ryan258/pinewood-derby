@@ -206,9 +206,19 @@ function saveRace(measured) {
 function announce() {
   $('announcement').textContent=outcome(result);
 }
-function speakVerdict() {
+// Chrome fills the voice list asynchronously, so the first call can see an empty list.
+// Wait once for voiceschanged, or 1.5 s if it never fires, then decide.
+function speakVerdict(retry=true) {
   const synth=window.speechSynthesis;
-  const voice=synth?.getVoices().find(v=>v.localService && /^en/i.test(v.lang));
+  const voices=synth?.getVoices()||[];
+  if(!voices.length && synth && retry) {
+    let done=false;
+    const again=()=>{ if(!done){done=true;speakVerdict(false);} };
+    synth.addEventListener('voiceschanged',again,{once:true});
+    setTimeout(again,1500);
+    return;
+  }
+  const voice=voices.find(v=>v.localService && /^en/i.test(v.lang));
   if(!voice) return toast('No local English voice available.');
   const {winner,gap}=result;
   const words=winner<0 || gap===null?outcome(result):
@@ -287,7 +297,8 @@ function report() {
     '<p>Joules at the finish or stop. Motion and wheel spin retain energy. Axles, rolling and air account for the losses.</p>';
   const box=$('verdict');
   const warnings=state.cars.flatMap((c,i)=>violations(c,state.rules).map(k=>
-    'Car '+lanes[i]+' · '+carFields[k][0]+' '+c[k]+' ('+(k==='spin'?'min ':'max ')+state.rules[k]+')'));
+    'Car '+lanes[i]+' · '+(k==='rear'?'Nose to rear axle '+c.rear+' in exceeds overall length '+c.bodyLength+' in':
+      carFields[k][0]+' '+c[k]+' ('+(k==='spin'?'min ':'max ')+state.rules[k]+')')));
   $('violations').hidden=!warnings.length;
   $('violations').textContent='Outside race rules · '+warnings.join(' • ');
   box.style.setProperty('--tint',['#fff4e9','#edf5ff','#f3f5f7'][winner<0?2:winner]);
@@ -365,7 +376,7 @@ function showMeasured() {
     const residual=(s.mean-runs[i].time)*1000;
     const raw=log[i].map(r=>r.time+' s · '+(r.lane?'lane '+r.lane:'unknown lane')).join(', ');
     return `<div class="reading"><b>Car ${lanes[i]} · n = ${s.n} · ${offsets.size?'adjusted ':''}mean ${s.mean.toFixed(5)} s</b>
-      <br>${s.sd===null?'Repeat for SD and 95% CI':'SD '+(s.sd*1000).toFixed(2)+' ms · 95% CI ±'+(s.ci*1000).toFixed(2)+' ms'}
+      <br>${s.sd===null?'Repeat for SD and 95% CI'+(s.n>1?' (lane offsets use up these readings)':''):'SD '+(s.sd*1000).toFixed(2)+' ms · 95% CI ±'+(s.ci*1000).toFixed(2)+' ms'}
       <br>${runs[i].finished?'Residual (timer − model) '+residual.toFixed(2)+' ms':'Model stopped short'}
       ${s.outliers.length?'<br><b>Possible outlier · check rows '+s.outliers.join(', ')+' (kept)</b>':''}
       <details><summary>Raw mean ${s.raw.toFixed(5)} s · readings</summary>${escapeText(raw)}</details></div>`;
@@ -377,7 +388,7 @@ function showMeasured() {
     diffCI===undefined?ahead(diff)+'. No measurable spread.':
     distinct?'Car '+(diff>0?'B':'A')+' faster by '+ms(Math.abs(diff))+' ± '+ms(diffCI)+' ms (95% CI).':
     'Not distinguishable yet · A − B = '+ms(diff)+' ± '+ms(diffCI)+' ms (95% CI).');
-  const resolution=se===undefined?'Need at least two readings per car to estimate resolution.':
+  const resolution=se===undefined?'Need more readings per car to estimate spread: at least two, plus one for each extra lane when lane offsets are subtracted.':
     diffCI===undefined?'Repeat at higher precision before estimating resolution.':
     result.gap===null?'Both cars must finish in the model to plan runs.':
     (resolved?'This session can detect the predicted gap (80% power).':'Too few runs to reliably detect the predicted gap.')+
@@ -503,7 +514,14 @@ function modal(title,html) {
 function closeModal() { $('modal').close(); }
 const fitLabel = v => (v<0?'':'+')+display(v)+' added to each car';
 function trackDialog() {
-  let draft=structuredClone(state.track);
+  let draft=structuredClone(state.track), base=structuredClone(draft);
+  const fitNote=()=>{
+    const fitted=draft.rolling!==undefined, kept=fitted && DerbyStore.retrack(base,draft).rolling!==undefined;
+    $('clearFit').hidden=!kept;
+    $('trackFit').textContent=!fitted?'No fit. Cars use their own loss settings.':
+      kept?'Fitted track rolling loss · '+fitLabel(draft.rolling):
+      'Track inputs changed. Applying will forget the fit, so refit from a new timer session.';
+  };
   modal('Track settings',`<label for="course">Saved tracks and presets</label>
     <select id="course"><option disabled value="0">Custom track</option>
       ${state.tracks.map((t,i)=>`<option value="t${i}">${escapeText(t.name)}</option>`).join('')}
@@ -524,13 +542,12 @@ function trackDialog() {
     $('course').value=index>=0?'t'+index:trackLabel(draft).startsWith('Custom')?0:draft.length;
     $('courseName').value=draft.name||'';
     $('courseName').oninput();
-    $('clearFit').hidden=draft.rolling===undefined;
-    $('trackFit').textContent=draft.rolling!==undefined?'Fitted track rolling loss · '+fitLabel(draft.rolling):
-      'No fit. Cars use their own loss settings.';
+    fitNote();
     wireFields($('trackFields'),trackFields,draft,(k,v)=>{
       draft[k]=v;
       $('course').value=0;
       $('invalid').textContent='';
+      fitNote();
     });
   }
   $('clearFit').onclick=()=>{
@@ -546,6 +563,7 @@ function trackDialog() {
   $('course').onchange=e=>{
     const value=e.target.value;
     draft=value.startsWith('t')?structuredClone(state.tracks[+value.slice(1)]):{...defaults,length:+value};
+    base=structuredClone(draft);
     draw();$('invalid').textContent='';
   };
   $('angleForm').onsubmit=e=>{
@@ -564,6 +582,7 @@ function trackDialog() {
   $('trackForm').onsubmit=e=>{
     e.preventDefault();
     try { geometry(draft); } catch(err) { $('invalid').textContent=err.message;return; }
+    draft=DerbyStore.retrack(base,draft);
     const name=$('courseName').value.trim();
     if(name) {
       draft.name=name;
@@ -717,7 +736,7 @@ function historyDialog(measuredOnly=false) {
     setup();calculate(true);closeModal();
   };
 }
-const keys = '<h3>Shortcuts</h3><p><b>Space</b> runs or pauses the race. <b>R</b> rewinds. <b>A</b> and <b>B</b> choose a car. <b>C</b> copies, <b>S</b> saves, <b>H</b> opens History, <b>M</b> measures. <b>[ ]</b> cycle variables. <b>1–5</b> apply sweep results. <b>G</b> opens Garage, <b>T</b> opens the track and <b>?</b> opens this guide. Use arrow keys on sliders and Escape to close a window. Shortcuts pause while editing a control.</p>';
+const keys = '<h3>Shortcuts</h3><p><b>Space</b> runs or pauses the race. <b>R</b> rewinds. <b>A</b> and <b>B</b> choose a car. <b>C</b> copies, <b>S</b> saves, <b>H</b> opens History, <b>M</b> measures. <b>[ ]</b> cycle variables. <b>1–5</b> apply sweep results. <b>O</b> opens the design optimizer, <b>G</b> opens Garage, <b>T</b> opens the track and <b>?</b> opens this guide. Use arrow keys on sliders and Escape to close a window. Shortcuts pause while editing a control.</p>';
 function guide() {
   modal('Physics guide',`<h3>Try a controlled race</h3>
     <p>Copy A to B, then change one setting on B. The results update before you press Run race. The gap in inches measures the trailing nose when the leader crosses the timer. Cars and slopes are enlarged for the illustration.</p>

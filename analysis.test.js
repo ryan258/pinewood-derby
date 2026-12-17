@@ -71,7 +71,7 @@ test('gap sign and magnitude agree with the finish and helpers convert measured 
 });
 
 test('perfect lane corrections do not imply a repeatable zero-error experiment',()=>{
-  const log=[parseTimes('3.01 1\n2.99 2',1),parseTimes('3.11 1\n3.09 2',1)];
+  const log=[parseTimes('3.01 1\n2.99 2\n3.01 1\n2.99 2',1),parseTimes('3.11 1\n3.09 2\n3.11 1\n3.09 2',1)];
   const r=analyze(log,.01);
   assert.ok(r.se<1e-12);
   assert.equal(r.resolved,undefined);
@@ -109,4 +109,19 @@ test('different lane mixes without offsets are confounded, rotated or shared lan
   assert.equal(analyze([parseTimes('3.0\n3.01',1),parseTimes('3.1\n3.11',1)],.01).confounded,false);
   const legacy=analyze([[{time:'3',lane:null}],[{time:'3.1',lane:null}]],.01);
   assert.ok(legacy.lanesUnknown && !legacy.confounded);
+});
+test('lane offsets cost each covering car one degree of freedom per extra lane',()=>{
+  const r=analyze([parseTimes('3.00 1\n3.02 2\n3.01 1\n3.03 2',1),parseTimes('3.10 1\n3.12 2\n3.11 1\n3.13 2',1)],.01);
+  const [a]=r.stats;
+  assert.equal(a.df,2);
+  near(a.sd,Math.sqrt(1e-4/2));
+  near(a.ci,4.303*a.sd/2);
+  assert.equal(analyze([parseTimes('3.01 1\n2.99 2',1),parseTimes('3.1',1)],.01).stats[0].sd,null);
+  assert.equal(analyze([parseTimes('3\n3.01\n3.02',1),[]],0).stats[0].df,2);
+});
+test('a rear axle beyond the overall length is flagged and excluded from sweeps',()=>{
+  const {cars:[car],rules,track}=fresh();
+  assert.deepEqual(violations({...car,bodyLength:5.5},rules),['rear']);
+  assert.deepEqual(violations({...car,bodyLength:6},rules),[]);
+  assert.ok(!sensitivity({...car,bodyLength:6},track,rules).some(r=>r.k==='rear' && r.value>6));
 });
