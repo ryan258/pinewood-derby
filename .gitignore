@@ -2,3 +2,6 @@
 derby-lab*.json
 derby-track-data*.csv
 derby-measurements*.csv
+derby-*.pdf
+derby-design-*.txt
+output/
