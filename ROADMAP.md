@@ -7,11 +7,11 @@ Second full review recorded in [REVIEW-2026-12-17.md](REVIEW-2026-12-17.md) (Bur
 | Scope | Outcome |
 | --- | --- |
 | Burst 5 (done) | R1 (`track.rolling` track-level loss, schema v3 with v2→v3 migration, cars and Garage builds untouched by fits), R2 (modified z-score outlier check), R3 (Welch 95% CI on A − B, 80%-power planning), R4 (Rotate each heat with plan preview, Lane-confounded label), R5 (fit dropped when track inputs change), R6 (lane-offset degrees of freedom), R7 (async voice list), R8 (rear axle beyond overall length) and R9 (this record). Browser passes covered R1, R3, R4, R5 and R7. |
-| Outside the sequence | A design optimizer ([optimizer.js](optimizer.js), [optimizer-ui.js](optimizer-ui.js), [optimizer.css](optimizer.css), shortcut **O**) and three Benchmark presets were added in parallel. It covers part of C3, which the review had gated on B1. |
+| Outside the sequence | A design optimizer ([optimizer.js](optimizer.js), [optimizer-ui.js](optimizer-ui.js), [optimizer.css](optimizer.css), shortcut **O**), three Benchmark presets, and offline workshop PDFs ([print-pdf.js](print-pdf.js), [workshop.js](workshop.js), [workshop.test.js](workshop.test.js)) for build sheets, 1:1 cutting templates and ballast placement were added. Together they cover part of C1, C3 and C4. |
 | R10 (done) | First commits made by Ryan. GitNexus policy set in [AGENTS.md](AGENTS.md): pre-commit change detection is mandatory, impact checks before edits are advisory. |
-| Open | Bursts 6–7 as planned in [REVIEW-2026-12-17.md](REVIEW-2026-12-17.md). Burst 7 stays gated on real timer residuals. |
+| Open | Remaining Burst 6 items (B1, C2, A4/A5, C6, D3, plus standalone print/ballast access outside the optimizer) and Burst 7 as planned in [REVIEW-2026-12-17.md](REVIEW-2026-12-17.md). Burst 7 stays gated on real timer residuals. |
 
-**Verified state:** `node --test *.test.js` passes 35/35 (13 analysis, 1 benchmark, 7 optimizer, 8 physics, 6 store). Source footprint: [physics.js](physics.js) (110 lines), [store.js](store.js) (155), [analysis.js](analysis.js) (176), [optimizer.js](optimizer.js) (164), [optimizer-ui.js](optimizer-ui.js) (297), [app.js](app.js) (839), [artwork.js](artwork.js) (143), [index.html](index.html) (90), [style.css](style.css) (227), [optimizer.css](optimizer.css) (71).
+**Verified state:** `node --test *.test.js` passes 42/42 (13 analysis, 1 benchmark, 7 optimizer, 8 physics, 6 store, 7 workshop). Source footprint: [physics.js](physics.js) (110 lines), [store.js](store.js), [analysis.js](analysis.js), [optimizer.js](optimizer.js), [optimizer-ui.js](optimizer-ui.js), [print-pdf.js](print-pdf.js), [workshop.js](workshop.js), [app.js](app.js), [artwork.js](artwork.js), [index.html](index.html), [style.css](style.css), [optimizer.css](optimizer.css).
 
 ## Execution record · 2026-12-16
 

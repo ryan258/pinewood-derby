@@ -58,7 +58,18 @@ For a repeatable benchmark, select **Classic wedge** on the default 42 ft track,
 
 **Current + all saved tracks** counts identical track geometry, density and rolling fit once. Ordinary time and speed scores use equally weighted track means. Robust and consistency searches also vary balance by ±0.10 in, axle μ by ±0.01, track rolling loss by ±0.001 and air density by ±0.10 kg/m³ together. **Most consistent time** minimizes the widest within-track time range across the nominal, lower and upper scenarios. These are deterministic comparisons with illustrative tolerances. They do not estimate race probabilities. Any required run that stops short excludes that candidate.
 
-The top three results show the objective score, nominal track predictions and a **Build sheet** with the full input comparison and a text download. Gain estimates revert one input at a time on the current track. They can overlap. **Save to Garage** creates an independent build. **Race against my car** loads the other lane and starts playback on the current track. Choose **Restore previous pair** before editing, starting another comparison or reloading to recover the previous lane and timer display. This undo lasts only in the current tab. Save builds worth keeping first.
+The top three results show the objective score and nominal track predictions. **Compare settings** contains the full input comparison and text download. Gain estimates revert one input at a time on the current track. They can overlap. **Save to Garage** creates an independent build. **Race against my car** loads the other lane and starts playback on the current track. Choose **Restore previous pair** before editing, starting another comparison or reloading to recover the previous lane and timer display. This undo lasts only in the current tab. Save builds worth keeping first.
+
+### Print a design
+
+Press **O** and run a search. Each ranked design has two offline downloads. **Print baseline** offers the same options for the starting car when it finishes the required runs.
+
+- **Build sheet PDF** includes the full settings comparison, dimensions, workshop steps, weight targets and predicted performance on each selected track.
+- **Cutting template PDF** includes top, side and bottom views, mirrored axle strips and an underside pocket layout. Print on **US Letter at 100% or Actual Size** with Fit off. Measure both sides of the 1-inch square on each page. For bodies longer than 7 inches, match the registration crosses and overlap the nose and tail sheets by half an inch. Check the assembled length before transferring any marks.
+
+Open **Template settings & ballast** on the chosen result to match the wood width, wheelbase, axle height and raised wheel to your kit. The proposed profiles, pockets and axle tooling are workshop assumptions. Verify event rules, slots, clearances and material thickness. The model's overall width includes wheels and its balance height is above the track.
+
+Optionally enter the assembled car's mass without ballast in grams and its balance in inches from the nose. Both PDFs then show the required ballast and its center, including an estimated split when the two pocket centers can achieve it. Check that the weights fit and confirm the finished balance on the car. Workshop settings apply only to that result and reset on a new search or when the optimizer closes.
 
 ## Compare against a physical track
 
@@ -101,7 +112,7 @@ The model draws on [Mann et al., Dynamics of a gravity car race with application
 
 The browser key remains `derby-lab-v1`. [store.js](store.js) upgrades version 1 and 2 workspaces and JSON backups to version 3. Version 2 fits wrote the fitted value into the cars. Those cars keep their values and the old fit marker is dropped, so refit to get a track loss. It fills missing numeric car fields with stock values and clamps finite car inputs to their supported ranges. Legacy timer values have unknown lanes. Existing history is preserved, including possible duplicate measurements from older versions. Review those before analysis. New playbacks skip an unchanged latest setup and never copy timer readings. Only unmeasured playbacks count toward the 50-entry limit.
 
-**History** filters measured runs, reloads setups, deletes individual entries after confirmation and exports the raw measurement log or current race trajectory as CSV. Predictions are recalculated by the current solver. **Garage → Export backup** saves a portable JSON copy of the working pair, lane, rate, Garage, tracks, rules, speech preference and history. The header shows time since the last export request. Confirm the download completed before clearing data. Import checks the file and asks before replacing the workspace.
+**History** filters measured runs, reloads setups, deletes individual entries after confirmation and exports the raw measurement log or current race trajectory as CSV. Predictions are recalculated by the current solver. **Garage → Export backup** saves a portable JSON copy of the working pair, lane, rate, Garage, tracks, rules, speech preference, optimizer settings and history. The header shows time since the last export request. Confirm the download completed before clearing data. Import checks the file and asks before replacing the workspace.
 
 Keep the browser, profile and file path consistent. If another tab changes storage, this tab stops saving. Export unsaved work before reloading. If data is unreadable, **Download stored data** preserves the exact text. **Start fresh** requires confirmation. If storage is blocked or full, **Session only** means you need an export before closing.
 
@@ -111,4 +122,5 @@ Use Node 22 or newer for the focused physics checks. Node is unnecessary for nor
 node --test physics.test.js
 node --test store.test.js analysis.test.js
 node --test optimizer.test.js benchmark.test.js
+node --test workshop.test.js
 ```
