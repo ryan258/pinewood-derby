@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Derby Lab · Pinewood Derby Simulator</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="physics.js"></script><script defer src="store.js"></script><script defer src="analysis.js"></script>
+<script defer src="artwork.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
+<defs>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M4 22V3q4-2 8 0t8 0v11q-4 2-8 0t-8 0"/><path stroke="none" fill="currentColor" d="M4 3h5v5H4zm5 5 6 1v6l-6-2zm6-4 5-1v6h-5z"/></symbol>
+<symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+<symbol id="checkmark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 4V3H3v12h1"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l13 8-13 8Z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4h4v16H6zm8 0h4v16h-4z"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m6 2 2-2m-8 8 3-4"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M4 3v17h17M8 15l4-5 3 2 6-8"/></symbol>
+<symbol id="garage" viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13H3Zm4 0V10h10v11M7 14h10M7 17h10"/></symbol>
+<symbol id="history" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v6l3 2"/></symbol>
+<symbol id="save" viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H3V3zm3 0v6h9V3M7 21v-8h10v8"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</defs></svg>
+<header><div class="wrap head">
+  <div class="logo"><svg width="52" height="32" viewBox="0 0 54 32" aria-hidden="true"><g fill="#ff681c"><path d="M0 5h32l-4 5H4ZM7 13h19l-4 5H11ZM14 21h6l-3 4Z"/><path fill-rule="evenodd" d="M36 5h7c18 0 10 22-4 22H20Zm4 6-7 10h5c7 0 12-10 3-10Z"/></g></svg>Derby<span>Lab</span></div>
+  <nav aria-label="Workspace">
+    <button class="active" id="sim" aria-current="page"><svg class="ico"><use href="#flag"/></svg>Simulator</button>
+    <button id="garageBtn"><svg class="ico"><use href="#garage"/></svg>Garage</button>
+    <button id="historyBtn"><svg class="ico"><use href="#history"/></svg>History</button>
+  </nav>
+  <div class="storage"><div id="saved" role="status"></div><button id="backup" title="Export backup"></button></div>
+  <button id="guide"><svg class="ico"><use href="#book"/></svg>Physics guide</button>
+</div></header>
+<div id="warning" role="alert" hidden></div>
+<main class="wrap">
+  <aside class="panel">
+    <div class="row"><h1>Car setup</h1><button class="text" id="saveCar"><svg class="ico"><use href="#save"/></svg>Save car</button></div>
+    <div class="switch" id="lanes"><button data-id="0" aria-pressed="true"><i class="dot"></i>Car A</button><button data-id="1" aria-pressed="false"><i class="dot blue"></i>Car B</button></div>
+    <div id="drawing"></div>
+    <div class="select-wrap"><select id="design" aria-label="Build preset"></select></div>
+    <div class="row tools"><button id="duplicate" class="text"></button><button class="text" id="resetCar"><svg class="ico"><use href="#reset"/></svg>Reset</button></div>
+    <div id="primary"></div>
+    <div class="row tools"><button id="helpers" class="text">Scale &amp; inertia</button><button id="rulesBtn" class="text">Race rules</button></div>
+    <details id="advanced"><summary>Advanced setup</summary><p class="hint">Wheel spin, axle geometry, drag and track contact</p><div id="secondary"></div></details>
+  </aside>
+  <div class="right">
+    <section class="panel race">
+      <div class="row heading"><h2>Race track</h2><button class="outline" id="trackBtn"><svg class="ico"><use href="#tune"/></svg><span id="trackName"></span><svg class="ico small"><use href="#down"/></svg></button></div>
+      <div id="scene"></div>
+      <div class="row controls">
+        <button id="run" class="primary" aria-keyshortcuts="Space"></button>
+        <button id="rewind" class="square outline" title="Return to start (R)" aria-label="Return to start"><svg class="ico"><use href="#reset"/></svg></button>
+        <input type="range" id="seek" aria-label="Race position" min="0" max="10000" value="0">
+        <span id="timer">0.000 s</span>
+        <select id="speed" aria-label="Replay speed"><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      </div>
+    </section>
+    <section class="panel analysis">
+      <div class="row heading"><h2>Comparison</h2><div class="switch" id="views"><button data-id="0" aria-pressed="true">Results</button><button data-id="1" aria-pressed="false">Speed</button><button data-id="2" aria-pressed="false">Energy</button><button data-id="3" aria-pressed="false">Gap</button></div></div>
+      <div id="violations" hidden></div><div id="report"></div>
+      <div id="verdict"><div id="prediction"></div><button id="timerCheck" class="text"><svg class="ico"><use href="#clock"/></svg>Check with timer</button></div>
+      <div id="announcement" class="sr" role="status"></div><div id="measured" hidden></div>
+    </section>
+    <section class="panel experiment">
+      <div class="row"><h2>Test one variable</h2><select id="variable" aria-label="Variable to test"></select></div>
+      <p id="sweepNote"></p><div id="sweep"></div>
+      <details id="matrix"><summary>Test two variables</summary>
+        <label>Second variable <select id="second"></select></label><div id="heat"></div>
+      </details>
+      <details id="ranking"><summary>Where can I gain time?</summary><div id="gains"></div></details>
+    </section>
+  </div>
+</main>
+<footer class="wrap">Derby Lab &nbsp; / &nbsp; Local physics simulator <label><input type="checkbox" id="speak"> Speak verdict</label><button id="shortcuts" class="text">Keyboard shortcuts</button></footer>
+<dialog id="modal" aria-labelledby="modalTitle">
+  <div class="row"><h2 id="modalTitle"></h2><button id="dismiss" class="square" aria-label="Close"><svg class="ico"><use href="#close"/></svg></button></div>
+  <div id="content"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
