@@ -96,3 +96,17 @@ test('Welch interval on the measured difference handles unequal spread',()=>{
   assert.equal(close.distinct,false);
   assert.equal(close.resolved,false);
 });
+test('rotated heats assign lanes in order, explicit lanes win and bad starts fail',()=>{
+  assert.deepEqual(parseTimes('3.1\n3.2\n3.3, 4\n\n3.4',2,3).map(r=>r.lane),[2,3,4,2]);
+  assert.deepEqual(parseTimes('3.1\n3.2',2).map(r=>r.lane),[2,2]);
+  assert.throws(()=>parseTimes('3.1',4,3));
+});
+test('different lane mixes without offsets are confounded, rotated or shared lanes are not',()=>{
+  const fixed=analyze([parseTimes('3.0\n3.01',1),parseTimes('3.1\n3.11',2)],.01);
+  assert.equal(fixed.confounded,true);
+  const rotated=analyze([parseTimes('3.0\n3.01\n3.0',1,2),parseTimes('3.1\n3.11\n3.1',2,2)],.01);
+  assert.ok(rotated.offsets.size && !rotated.confounded);
+  assert.equal(analyze([parseTimes('3.0\n3.01',1),parseTimes('3.1\n3.11',1)],.01).confounded,false);
+  const legacy=analyze([[{time:'3',lane:null}],[{time:'3.1',lane:null}]],.01);
+  assert.ok(legacy.lanesUnknown && !legacy.confounded);
+});

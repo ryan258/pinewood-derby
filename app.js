@@ -7,7 +7,7 @@ const lanes = ['A','B'];
 const mph = v => (v / 0.44704).toFixed(2);
 const seconds = run => run.finished ? run.time.toFixed(3)+' s' : 'DNF';
 const {fresh, migrate, presets, carFields, trackFields, saveBuild} = DerbyStore;
-const {analyze,parseTimes,fitTrackLoss,steps,violations,sensitivity,gapSeries,helpers} = DerbyAnalysis;
+const {laneAt,analyze,parseTimes,fitTrackLoss,steps,violations,sensitivity,gapSeries,helpers} = DerbyAnalysis;
 const lengths = {358:35,442:42,526:49};
 const trackLabel = t => lengths[t.length] && ['drop','angle','radius','density'].every(k=>t[k]===defaults[k])
   ? lengths[t.length]+' ft · Aluminum' : 'Custom · '+t.length+' in';
@@ -312,19 +312,35 @@ function gapChart() {
     <polyline points="${path}" stroke="#253c55" stroke-width="3" fill="none"/></svg></div>
     <p>Curve entry ${describe(g.straight)} · flat starts ${describe(g.flatStart)} · finish ${describe(g.length)}</p>`;
 }
+// ponytail: rotation settings last for this tab only. Store them on the track if retyping them gets old.
+const timerPrefs={rotate:false,lanes:2};
 function checkTimer() {
-  modal('Check with timer',`<p>Paste one time in seconds per line. Use the default lane or add a lane number after each time, like <b>3.0561, 2</b>. Leave either car blank. Each save records a new session.</p>
-    <form id="measureForm"><div class="pair">${lanes.map((lane,i)=>`<div>
+  modal('Check with timer',`<p>Paste one time in seconds per line, in heat order. Unmarked lines use the lane below. Add a lane after a time, like <b>3.0561, 2</b>, to override it. Leave either car blank. Each save records a new session.</p>
+    <form id="measureForm"><div class="row"><label><input type="checkbox" id="rotate" ${timerPrefs.rotate?'checked':''}> Rotate each heat</label>
+    <label>Lanes on track <input type="number" id="laneCount" min="2" step="1" value="${timerPrefs.lanes}" required></label></div>
+    <p id="plan" class="hint" role="status"></p><div class="pair">${lanes.map((lane,i)=>`<div>
     <label for="timed${i}">Car ${lane} · model ${seconds(runs[i])}</label>
     <textarea id="timed${i}" rows="5" placeholder="Seconds, lane" spellcheck="false"></textarea>
-    <label>Default lane <input type="number" min="1" step="1" value="${i+1}" id="lane${i}" aria-label="Car ${lane} default lane" required></label></div>`).join('')}</div>
+    <label><span class="laneLabel">Default lane</span> <input type="number" min="1" step="1" value="${i+1}" id="lane${i}" aria-label="Car ${lane} lane" required></label></div>`).join('')}</div>
     <p id="error" class="error" role="alert"></p>
     <button class="primary">Compare and save</button></form>`);
+  const plan=()=>{
+    const rotate=$('rotate').checked, count=$('laneCount').valueAsNumber;
+    for (const l of $('content').querySelectorAll('.laneLabel')) l.textContent=rotate?'Start lane':'Default lane';
+    $('laneCount').disabled=!rotate;
+    $('plan').textContent=!rotate?'Unmarked readings stay in one lane per car. Lane bias then mixes into the difference.':
+      !(count>=2)?'Enter at least 2 lanes.':
+      Array.from({length:Math.min(count,4)},(_,k)=>'Heat '+(k+1)+' · '+lanes.map((l,i)=>l+' lane '+laneAt($('lane'+i).valueAsNumber,k,count)).join(', ')).join(' · ')+(count>4?' …':'');
+  };
+  for (const id of ['rotate','laneCount','lane0','lane1']) $(id).oninput=plan;
+  plan();
   $('measureForm').onsubmit=e=>{
     e.preventDefault();
     const log=[];
+    timerPrefs.rotate=$('rotate').checked;
+    if (timerPrefs.rotate) timerPrefs.lanes=$('laneCount').valueAsNumber;
     for (const i of [0,1]) {
-      try {log.push(parseTimes($('timed'+i).value,$('lane'+i).valueAsNumber));}
+      try {log.push(parseTimes($('timed'+i).value,$('lane'+i).valueAsNumber,timerPrefs.rotate?timerPrefs.lanes:0));}
       catch(err) { $('error').textContent='Car '+lanes[i]+' · '+err.message;return; }
     }
     if (!log.some(rows=>rows.length)) {
@@ -343,7 +359,7 @@ function showMeasured() {
   box.hidden=!log;
   if (!log) {box.replaceChildren();return;}
   box.tabIndex=-1;
-  const {stats,offsets,se,diff,diffCI,distinct,resolved,needed}=analyze(log,result.gap);
+  const {stats,offsets,se,diff,diffCI,distinct,resolved,needed,confounded,lanesUnknown}=analyze(log,result.gap);
   const details=stats.map((s,i)=>{
     if (!s) return '';
     const residual=(s.mean-runs[i].time)*1000;
@@ -356,11 +372,11 @@ function showMeasured() {
   }).join('');
   const ms=v=>(v*1000).toFixed(2);
   const ahead=d=>Math.abs(d)<1e-9?'Measured tie':'Car '+(d>0?'B':'A')+' ahead by '+ms(Math.abs(d))+' ms';
-  const verdict=!stats.every(Boolean)?'':
+  const verdict=(confounded && stats.every(Boolean)?'Lane-confounded · ':'')+(!stats.every(Boolean)?'':
     diff===undefined?ahead(stats[0].mean-stats[1].mean)+'. Repeat each car for a confidence interval.':
     diffCI===undefined?ahead(diff)+'. No measurable spread.':
     distinct?'Car '+(diff>0?'B':'A')+' faster by '+ms(Math.abs(diff))+' ± '+ms(diffCI)+' ms (95% CI).':
-    'Not distinguishable yet · A − B = '+ms(diff)+' ± '+ms(diffCI)+' ms (95% CI).';
+    'Not distinguishable yet · A − B = '+ms(diff)+' ± '+ms(diffCI)+' ms (95% CI).');
   const resolution=se===undefined?'Need at least two readings per car to estimate resolution.':
     diffCI===undefined?'Repeat at higher precision before estimating resolution.':
     result.gap===null?'Both cars must finish in the model to plan runs.':
@@ -369,6 +385,8 @@ function showMeasured() {
     (Number.isFinite(needed)?'about '+needed+' runs per car for 80% power.':'No finite estimate for a tie.');
   box.innerHTML=`<strong>Timer session</strong><div class="pair">${details}</div>
     <p>${offsets.size?'Estimated lane offsets subtracted · '+[...offsets].map(([l,v])=>'lane '+l+' '+(v*1000).toFixed(2)+' ms').join(', ')+'. Intervals assume fixed offsets.':
+      confounded?'Lane-confounded. The cars ran different lane mixes, so lane bias is part of the difference. Next session, tick Rotate each heat.':
+      lanesUnknown?'Unadjusted. Older readings have unknown lanes.':
       'Unadjusted. Rotate one car through every lane to estimate lane bias.'}</p>
     <b>${verdict}</b> ${resolution}
     ${stats[0]?`<div class="row"><button id="fit" class="outline">Fit track loss from A and check B</button></div>

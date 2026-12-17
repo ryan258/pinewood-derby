@@ -15,14 +15,26 @@ function outliers(values) {
   const mad=median(dev), scale=mad?mad/0.6745:1.253314*mean(dev);
   return scale?values.flatMap((v,i)=>dev[i]/scale>3.5?[i+1]:[]):[];
 }
-function parseTimes(text,defaultLane) {
+// Lane for heat k when a car starts in lane `start` and moves up one lane per heat on an L-lane track.
+const laneAt=(start,k,lanes)=>lanes?(start-1+k)%lanes+1:start;
+// rotate = lanes on the track, or 0 to keep every unmarked reading in the default lane.
+function parseTimes(text,defaultLane,rotate=0) {
+  if (rotate && !(defaultLane>=1 && defaultLane<=rotate)) throw Error('Start lane must be 1 to '+rotate+'.');
+  let heat=0;
   return text.split(/\r?\n/).flatMap((line,i)=>{
     if (!line.trim()) return [];
-    const [time,lane=String(defaultLane),extra]=line.trim().split(/\s*[,;]\s*|\s+/);
+    const [time,lane=String(laneAt(defaultLane,heat,rotate)),extra]=line.trim().split(/\s*[,;]\s*|\s+/);
+    heat++;
     if (!validTime(time) || extra!==undefined || !/^\d+$/.test(lane) ||
       !Number.isSafeInteger(+lane) || +lane<1) throw Error('Check line '+(i+1)+'. Use seconds (0 to 300) and an optional positive lane number.');
     return [{time,lane:+lane}];
   });
+}
+// True when the cars ran different lane mixes and no lane offsets could correct for it.
+function confounded(log,offsets) {
+  if (offsets.size || !log.every(rows=>rows.length)) return false;
+  const share=(rows,l)=>rows.filter(r=>r.lane===l).length/rows.length;
+  return [...new Set(log.flat().map(r=>r.lane))].some(l=>Math.abs(share(log[0],l)-share(log[1],l))>1e-9);
 }
 // Estimate relative lane effects only from cars covering the entire set of lanes.
 // Center each car separately so a faster build cannot make its lane look faster.
@@ -65,7 +77,8 @@ const Z_POWER=1.96+0.8416;
 function analyze(log,gap) {
   const offsets=laneOffsets(log);
   const stats=log.map(rows=>statistics(rows,offsets));
-  const result={offsets,stats};
+  const lanesUnknown=log.flat().some(r=>r.lane===null);
+  const result={offsets,stats,lanesUnknown,confounded:!lanesUnknown && confounded(log,offsets)};
   if (!stats.every(s=>s && s.n>1)) return result;
   const [a,b]=stats;
   const va=a.sd**2/a.n, vb=b.sd**2/b.n;
@@ -151,7 +164,7 @@ const helpers={
   balance:(wheelbase,front,rear)=>wheelbase*front/(front+rear),
   inertia:(moi,wheel,diameter)=>moi/(wheel*(diameter*25.4/2)**2)
 };
-const api={parseTimes,analyze,fitTrackLoss,violations,steps,sensitivity,gapSeries,helpers};
+const api={laneAt,parseTimes,analyze,fitTrackLoss,violations,steps,sensitivity,gapSeries,helpers};
 if(typeof module==='object') module.exports=api;
 else root.DerbyAnalysis=api;
 })(globalThis);
